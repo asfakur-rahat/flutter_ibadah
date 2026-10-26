@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/utils/common_utils.dart';
 import '../core/ibadah_strings.dart';
+import '../core/ibadah_text_styles.dart';
 import '../core/ibadah_theme.dart';
 
 class SalahTimeWidget extends StatelessWidget {
@@ -11,6 +12,7 @@ class SalahTimeWidget extends StatelessWidget {
   final String title;
   final DateTime? startTime;
   final IbadahTheme ibadahTheme;
+  final IbadahTextStyles textStyles;
   final List<String> supportedLocals;
   final List<IbadahStrings> ibadahStrings;
   final String currentLocale;
@@ -26,6 +28,7 @@ class SalahTimeWidget extends StatelessWidget {
     required this.title,
     required this.startTime,
     required this.ibadahTheme,
+    this.textStyles = const IbadahTextStyles(),
     required this.currentLocale,
     required this.supportedLocals,
     required this.ibadahStrings,
@@ -42,8 +45,38 @@ class SalahTimeWidget extends StatelessWidget {
     return title == currentPrayer;
   }
 
+  /// The theme colour for this prayer's past / current / upcoming state.
+  Color get _stateColor => _isActive(startTime)
+      ? _isCurrentPrayer()
+          ? ibadahTheme.currentPrayerColor
+          : ibadahTheme.upcomingPrayerColor
+      : ibadahTheme.previousPrayerColor;
+
+  /// Layers the host's base and per-state overrides onto [defaultStyle].
+  TextStyle? _resolveStyle(
+    TextStyle? defaultStyle, {
+    required TextStyle? base,
+    required TextStyle? previous,
+    required TextStyle? current,
+    required TextStyle? upcoming,
+  }) {
+    final TextStyle? stateStyle = !_isActive(startTime)
+        ? previous
+        : _isCurrentPrayer()
+            ? current
+            : upcoming;
+    return CommonUtils.mergeTextStyle(
+      CommonUtils.mergeTextStyle(defaultStyle, base),
+      stateStyle,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final defaultStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
+          color: _stateColor,
+          fontSize: CommonUtils.getSp(14, context),
+        );
     return SizedBox(
       child: Column(
         children: [
@@ -51,11 +84,7 @@ class SalahTimeWidget extends StatelessWidget {
             decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: _isActive(startTime)
-                      ? _isCurrentPrayer()
-                          ? ibadahTheme.currentPrayerColor
-                          : ibadahTheme.upcomingPrayerColor
-                      : ibadahTheme.previousPrayerColor,
+                  color: _stateColor,
                   width: _isActive(startTime) ? 1.5 : 0.5,
                 ),
                 color: ibadahTheme.salatIconBackground != null
@@ -71,11 +100,7 @@ class SalahTimeWidget extends StatelessWidget {
                     iconPath,
                     packageName: 'flutter_ibadah',
                     colorMapper: SvgColorMapper(
-                      toColor: _isActive(startTime)
-                          ? _isCurrentPrayer()
-                              ? ibadahTheme.currentPrayerColor
-                              : ibadahTheme.upcomingPrayerColor
-                          : ibadahTheme.previousPrayerColor,
+                      toColor: _stateColor,
                     ),
                   ),
                   height: 30,
@@ -87,14 +112,13 @@ class SalahTimeWidget extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: _isActive(startTime)
-                      ? _isCurrentPrayer()
-                          ? ibadahTheme.currentPrayerColor
-                          : ibadahTheme.upcomingPrayerColor
-                      : ibadahTheme.previousPrayerColor,
-                  fontSize: CommonUtils.getSp(14, context),
-                ),
+            style: _resolveStyle(
+              defaultStyle,
+              base: textStyles.prayerName,
+              previous: textStyles.previousPrayerName,
+              current: textStyles.currentPrayerName,
+              upcoming: textStyles.upcomingPrayerName,
+            ),
           ),
           // const SizedBox(height: 4),
           Text(
@@ -115,14 +139,13 @@ class SalahTimeWidget extends StatelessWidget {
               ),
               locale: currentLocale,
             ),
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: _isActive(startTime)
-                      ? _isCurrentPrayer()
-                          ? ibadahTheme.currentPrayerColor
-                          : ibadahTheme.upcomingPrayerColor
-                      : ibadahTheme.previousPrayerColor,
-                  fontSize: CommonUtils.getSp(14, context),
-                ),
+            style: _resolveStyle(
+              defaultStyle,
+              base: textStyles.prayerTime,
+              previous: textStyles.previousPrayerTime,
+              current: textStyles.currentPrayerTime,
+              upcoming: textStyles.upcomingPrayerTime,
+            ),
           ),
         ],
       ),

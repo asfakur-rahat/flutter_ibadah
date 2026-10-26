@@ -26,7 +26,7 @@ Releasing: bump `version:` in `pubspec.yaml` **and** add a matching entry at the
 
 ## Architecture
 
-Clean-architecture layering under `lib/src/`, with a single public surface exported from `lib/flutter_ibadah.dart`: `IbadahWidget`, `IbadahTheme`, `IbadahStrings`, `IbadahController`, `IbadahLocation`, `IbadahCalculationMethod`, `IbadahSchool`, `bangladeshDistricts`. Everything else is private to the package — adding a new public type means adding an export there.
+Clean-architecture layering under `lib/src/`, with a single public surface exported from `lib/flutter_ibadah.dart`: `IbadahWidget`, `IbadahTheme`, `IbadahStrings`, `IbadahTextStyles`, `IbadahController`, `IbadahLocation`, `IbadahCalculationMethod`, `IbadahSchool`, `bangladeshDistricts`. Everything else is private to the package — adding a new public type means adding an export there.
 
 Data flow for a prayer-time fetch:
 
@@ -53,6 +53,8 @@ Things that are easy to get wrong:
 Digits are localized separately by `CommonUtils.formatNumber` using the `numberMap` (en/bn/ar/fa/ur); adding a locale with non-Latin digits means extending that map too. Unknown locales fall back to Latin digits rather than throwing, and `CommonUtils.getIbadahString` falls back to index 0 rather than a `RangeError` (the widget's assert is debug-only).
 
 `IbadahTheme` has `light()`, `dark()`, and `fromSeed()` (a hand-rolled `_tone()` lightness ramp, not Material's `ColorScheme.fromSeed`). New theme fields must be added to all three constructors and documented in the README's theme table.
+
+Text styles are a separate public class, `IbadahTextStyles` (`IbadahWidget.textStyles`), one nullable `TextStyle` per text element. Each is laid over that element's default with `CommonUtils.mergeTextStyle` (`TextStyle.merge`), so `null` must always mean "render exactly as before". Where the default comes from an ancestor's `DefaultTextStyle` (the `ListTile` rows, the Retry `TextButton`), just pass the override as `Text.style` and let `Text` do the merge. Prayer columns layer default → `prayerName`/`prayerTime` → `previous*`/`current*`/`upcoming*`. Any new text element needs a field, a row in the README's text-styles table, and a test in `test/ibadah_text_styles_test.dart`.
 
 ## Assets
 

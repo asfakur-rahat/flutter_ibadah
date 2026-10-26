@@ -21,6 +21,7 @@ A beautiful, customizable Flutter widget for displaying Islamic prayer times wit
 - 🧭 24 calculation methods and both Asr schools
 - 🌐 Multi-language support, including localized digits (en, bn, ar, fa, ur)
 - 🎨 Customizable theming with seed color support
+- ✍️ Every text element individually restylable with `IbadahTextStyles`
 - 📍 Searchable location selection
 - 📱 Responsive design
 - 🌓 Built-in light and dark themes
@@ -239,6 +240,7 @@ final customTheme = IbadahTheme(
 | `border` | Color | Border color for UI elements |
 | `currentPrayerColor` | Color | Current prayer color |
 | `upcomingPrayerColor` | Color | Upcoming prayer color |
+| `previousPrayerColor` | Color | Previous prayer color |
 | `backgroundGradient` | Gradient? | Gradient background, used only when `useGradient: true` |
 | `salatIconBackground` | Color? | Fill of the circular badge behind each prayer icon |
 
@@ -276,7 +278,61 @@ IbadahWidget(
 Note: `backgroundGradient` and `salatIconBackground` are only available on the
 default `IbadahTheme` constructor — the `light()`, `dark()`, and `fromSeed()`
 presets leave both `null`.
-| `previousPrayerColor` | Color | Previous prayer color |
+
+### Text styles ✍️
+
+By default every piece of text takes its style from your app's
+`Theme.of(context).textTheme`, coloured by the `IbadahTheme`. Pass
+`IbadahTextStyles` to change any element on its own:
+
+```dart
+IbadahWidget(
+  currentLocale: 'en',
+  ibadahTheme: IbadahTheme.light(),
+  textStyles: const IbadahTextStyles(
+    title: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+    countdown: TextStyle(
+      fontSize: 22,
+      fontFeatures: [FontFeature.tabularFigures()], // no jitter as it ticks
+    ),
+    currentPrayerName: TextStyle(fontWeight: FontWeight.w900),
+    previousPrayerTime: TextStyle(decoration: TextDecoration.lineThrough),
+  ),
+)
+```
+
+**Styles are merged, not replaced.** Each style you pass is laid over that
+element's default with `TextStyle.merge`, so `TextStyle(fontSize: 20)` changes
+only the size and the colour, weight and font family stay as they were. Leave a
+field out, or `null`, and that element looks exactly as it always has. To
+throw the default away completely, pass `TextStyle(inherit: false, ...)`.
+
+`IbadahTextStyles` is separate from `IbadahTheme`, so the same styles work
+with `light()`, `dark()`, `fromSeed()` and custom themes.
+
+| Field | Element | Default |
+|-------|---------|---------|
+| `title` | Header title ("Ibadah") | `textTheme.titleLarge` |
+| `location` | Selected location in the header chip | `textTheme.bodyLarge` |
+| `nextPrayerName` | "Upcoming: Asr" | `textTheme.titleMedium`, bold |
+| `nextPrayerTime` | "( 3:45 PM )" beside it | `textTheme.bodyMedium` |
+| `countdown` | "Start in: 01:02:03" | `textTheme.labelLarge`, `currentPrayerColor` |
+| `prayerName` | Prayer name, all five columns | `textTheme.titleSmall`, responsive 14sp, state colour |
+| `prayerTime` | Prayer start time, all five columns | same as `prayerName` |
+| `previousPrayerName` / `previousPrayerTime` | Layered on top for prayers already passed today | — |
+| `currentPrayerName` / `currentPrayerTime` | Layered on top for the highlighted prayer (the one being counted down to) | — |
+| `upcomingPrayerName` / `upcomingPrayerTime` | Layered on top for prayers still to come after it | — |
+| `errorMessage` | Message shown when times could not be loaded | `textTheme.bodyMedium`, `foregroundOnBackground` |
+| `retryButton` | Retry button label | `TextButton` label, `primaryColor` |
+| `searchText` | Text typed into the location search | `textTheme.bodyMedium` |
+| `searchHint` | Location search placeholder | `searchText` + platform placeholder grey |
+| `locationListTitle` | Location name on each picker row | `ListTile` title |
+| `locationListSubtitle` | Country under it (multi-country lists only) | `ListTile` subtitle |
+
+The prayer columns are built in layers: the default (carrying the
+past / current / upcoming colour from `IbadahTheme`), then `prayerName` /
+`prayerTime`, then the matching `previous*`, `current*` or `upcoming*` style.
+A colour set in any layer overrides the theme's state colour.
 
 ### Localization
 
@@ -389,6 +445,7 @@ The main widget that displays prayer times.
 | initialLocation | IbadahLocation? | No | Location shown on first run; must be in `locations` (default: Dhaka if present, else the first entry) |
 | calculationMethod | IbadahCalculationMethod | No | Prayer-time convention (default: `karachi`) |
 | school | IbadahSchool | No | Juristic school for Asr (default: `hanafi`) |
+| textStyles | IbadahTextStyles | No | Per-element text style overrides, merged onto the defaults (default: none) |
 
 ### IbadahLocation
 
@@ -443,6 +500,7 @@ For a complete example, check out the `example` directory.
 - ✅ Custom theming
 - ✅ Worldwide locations with per-city timezones
 - ✅ Configurable calculation method and school
+- ✅ Per-element text styles
 - ⬜ Prayer notifications
 - ⬜ Qibla direction
 - ⬜ Hijri calendar integration

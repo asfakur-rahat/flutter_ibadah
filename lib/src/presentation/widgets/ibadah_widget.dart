@@ -10,6 +10,7 @@ import 'package:flutter_ibadah/src/domain/entities/salat_time_table_entity.dart'
 import 'package:flutter_ibadah/src/presentation/bloc/ibadah_bloc.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_controller.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_strings.dart';
+import 'package:flutter_ibadah/src/presentation/core/ibadah_text_styles.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_theme.dart';
 import 'package:flutter_ibadah/src/presentation/core/bangladesh_districts.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_calculation.dart';
@@ -22,6 +23,7 @@ import 'package:hive_flutter/adapters.dart';
 import 'next_prayer_widget.dart';
 
 export 'package:flutter_ibadah/src/presentation/core/ibadah_strings.dart';
+export 'package:flutter_ibadah/src/presentation/core/ibadah_text_styles.dart';
 export 'package:flutter_ibadah/src/presentation/core/ibadah_theme.dart';
 export 'package:flutter_ibadah/src/presentation/core/ibadah_controller.dart';
 export 'package:flutter_ibadah/src/presentation/core/ibadah_location.dart';
@@ -41,6 +43,7 @@ class IbadahWidget extends StatefulWidget {
     this.initialLocation,
     this.calculationMethod = IbadahCalculationMethod.karachi,
     this.school = IbadahSchool.hanafi,
+    this.textStyles = const IbadahTextStyles(),
   })  : assert(
           supportedLocals.length == ibadahStrings.length,
           'supportedLocals and ibadahStrings must have the same length',
@@ -96,6 +99,13 @@ class IbadahWidget extends StatefulWidget {
   ///
   /// Defaults to [IbadahSchool.hanafi], the prevailing school in Bangladesh.
   final IbadahSchool school;
+
+  /// Per-element text style overrides.
+  ///
+  /// Each style is merged onto the package default for that element, so
+  /// anything left unset keeps its current look. Defaults to no overrides —
+  /// see [IbadahTextStyles].
+  final IbadahTextStyles textStyles;
 
   /// An optional handle that lets the host application trigger a prayer-time
   /// refresh on demand and observe the fetch state.
@@ -401,7 +411,10 @@ class _IbadahWidgetState extends State<IbadahWidget>
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               icon: const Icon(Icons.refresh, size: 16),
-              label: Text(_strings.retry),
+              label: Text(
+                _strings.retry,
+                style: widget.textStyles.retryButton,
+              ),
             ),
           ),
         );
@@ -420,9 +433,12 @@ class _IbadahWidgetState extends State<IbadahWidget>
               ? _strings.locationNotFound
               : _errorMessage ?? _strings.somethingWentWrong,
           textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: widget.ibadahTheme.foregroundOnBackground,
-              ),
+          style: CommonUtils.mergeTextStyle(
+            Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: widget.ibadahTheme.foregroundOnBackground,
+                ),
+            widget.textStyles.errorMessage,
+          ),
         ),
       ),
     );
@@ -471,7 +487,10 @@ class _IbadahWidgetState extends State<IbadahWidget>
                           ibadahStrings: widget.ibadahStrings,
                           currentLocale: widget.currentLocale,
                         ).ibadah,
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: CommonUtils.mergeTextStyle(
+                          Theme.of(context).textTheme.titleLarge,
+                          widget.textStyles.title,
+                        ),
                       ),
                     ],
                   ),
@@ -540,6 +559,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                           child: LocationSelectionBottomSheet(
                                             ibadahTheme: widget.ibadahTheme,
                                             locations: widget.locations,
+                                            textStyles: widget.textStyles,
                                             searchHintText:
                                                 CommonUtils.getIbadahString(
                                               supportedLocals:
@@ -606,7 +626,10 @@ class _IbadahWidgetState extends State<IbadahWidget>
                               builder: (_, location, __) {
                                 return Text(
                                   location.displayName,
-                                  style: Theme.of(context).textTheme.bodyLarge,
+                                  style: CommonUtils.mergeTextStyle(
+                                    Theme.of(context).textTheme.bodyLarge,
+                                    widget.textStyles.location,
+                                  ),
                                 );
                               },
                             ),
@@ -638,6 +661,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                         salatTimes: timeTable,
                         utcOffset: timeTable.utcOffset,
                         ibadahTheme: widget.ibadahTheme,
+                        textStyles: widget.textStyles,
                         ibadahStrings: widget.ibadahStrings,
                         supportedLocals: widget.supportedLocals,
                         currentLocale: widget.currentLocale,
@@ -678,6 +702,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                       ).fajr +
                                       widget.currentLocale),
                                   ibadahTheme: widget.ibadahTheme,
+                                  textStyles: widget.textStyles,
                                   currentLocale: widget.currentLocale,
                                   iconPath: 'assets/icons/ic_fajr.svg',
                                   title: CommonUtils.getIbadahString(
@@ -699,6 +724,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                       ).dhuhr +
                                       widget.currentLocale),
                                   ibadahTheme: widget.ibadahTheme,
+                                  textStyles: widget.textStyles,
                                   currentLocale: widget.currentLocale,
                                   iconPath: timeTable.isFriday
                                       ? 'assets/icons/ic_jummah.svg'
@@ -730,6 +756,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                       ).asr +
                                       widget.currentLocale),
                                   ibadahTheme: widget.ibadahTheme,
+                                  textStyles: widget.textStyles,
                                   currentLocale: widget.currentLocale,
                                   iconPath: 'assets/icons/ic_asr.svg',
                                   title: CommonUtils.getIbadahString(
@@ -751,6 +778,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                       ).maghrib +
                                       widget.currentLocale),
                                   ibadahTheme: widget.ibadahTheme,
+                                  textStyles: widget.textStyles,
                                   currentLocale: widget.currentLocale,
                                   supportedLocals: widget.supportedLocals,
                                   ibadahStrings: widget.ibadahStrings,
@@ -772,6 +800,7 @@ class _IbadahWidgetState extends State<IbadahWidget>
                                       ).isha +
                                       widget.currentLocale),
                                   ibadahTheme: widget.ibadahTheme,
+                                  textStyles: widget.textStyles,
                                   currentLocale: widget.currentLocale,
                                   supportedLocals: widget.supportedLocals,
                                   ibadahStrings: widget.ibadahStrings,

@@ -5,11 +5,13 @@ import 'package:flutter_ibadah/src/core/utils/common_utils.dart';
 import 'package:flutter_ibadah/src/domain/entities/salat_time_table_entity.dart';
 
 import '../core/ibadah_strings.dart';
+import '../core/ibadah_text_styles.dart';
 import '../core/ibadah_theme.dart';
 
 class NextPrayerWidget extends StatefulWidget {
   final SalatTimeTableEntity salatTimes;
   final IbadahTheme ibadahTheme;
+  final IbadahTextStyles textStyles;
   final List<IbadahStrings> ibadahStrings;
   final List<String> supportedLocals;
   final String currentLocale;
@@ -26,6 +28,7 @@ class NextPrayerWidget extends StatefulWidget {
     super.key,
     required this.salatTimes,
     required this.ibadahTheme,
+    this.textStyles = const IbadahTextStyles(),
     required this.ibadahStrings,
     required this.supportedLocals,
     required this.currentLocale,
@@ -135,11 +138,14 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(CommonUtils.getIbadahString(
-                  supportedLocals: widget.supportedLocals,
-                  ibadahStrings: widget.ibadahStrings,
-                  currentLocale: widget.currentLocale,
-                ).somethingWentWrong)
+                Text(
+                  CommonUtils.getIbadahString(
+                    supportedLocals: widget.supportedLocals,
+                    ibadahStrings: widget.ibadahStrings,
+                    currentLocale: widget.currentLocale,
+                  ).somethingWentWrong,
+                  style: widget.textStyles.errorMessage,
+                ),
               ],
             ),
           )
@@ -156,10 +162,13 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
                       ibadahStrings: widget.ibadahStrings,
                       currentLocale: widget.currentLocale,
                     ).upcoming}: ${_getNextPrayerName(_nextPrayerName, context)}',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: CommonUtils.mergeTextStyle(
+                      Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                      widget.textStyles.nextPrayerName,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Text(
@@ -180,7 +189,10 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
                       ),
                       locale: widget.currentLocale,
                     )} )',
-                    style: Theme.of(context).textTheme.bodyMedium,
+                    style: CommonUtils.mergeTextStyle(
+                      Theme.of(context).textTheme.bodyMedium,
+                      widget.textStyles.nextPrayerTime,
+                    ),
                   ),
                 ],
               ),
@@ -195,10 +207,13 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
                       const Duration(seconds: 0)),
                   locale: widget.currentLocale,
                 )}',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(color: widget.ibadahTheme.currentPrayerColor),
+                style: CommonUtils.mergeTextStyle(
+                  Theme.of(context)
+                      .textTheme
+                      .labelLarge
+                      ?.copyWith(color: widget.ibadahTheme.currentPrayerColor),
+                  widget.textStyles.countdown,
+                ),
               ),
             ],
           );

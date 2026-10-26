@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_ibadah/src/presentation/widgets/med_easy_searchbar.dart';
 
 import '../core/ibadah_location.dart';
+import '../core/ibadah_text_styles.dart';
 import '../core/ibadah_theme.dart';
 
 class LocationSelectionBottomSheet extends StatefulWidget {
@@ -9,6 +10,7 @@ class LocationSelectionBottomSheet extends StatefulWidget {
   final IbadahTheme ibadahTheme;
   final String searchHintText;
   final List<IbadahLocation> locations;
+  final IbadahTextStyles textStyles;
 
   const LocationSelectionBottomSheet({
     super.key,
@@ -16,6 +18,7 @@ class LocationSelectionBottomSheet extends StatefulWidget {
     required this.ibadahTheme,
     required this.searchHintText,
     required this.locations,
+    this.textStyles = const IbadahTextStyles(),
   });
 
   @override
@@ -49,6 +52,7 @@ class _LocationSelectionBottomSheetState
         children: [
           MedEasySearchbar(
             ibadahTheme: widget.ibadahTheme,
+            textStyles: widget.textStyles,
             hintText: widget.searchHintText,
             horizontalPadding: 16,
             topPadding: 8,
@@ -69,8 +73,18 @@ class _LocationSelectionBottomSheetState
                     itemBuilder: (_, int index) {
                       final location = list[index];
                       return ListTile(
-                        title: Text(location.displayName),
-                        subtitle: _showCountry ? Text(location.country) : null,
+                        // A Text style merges onto the DefaultTextStyle the
+                        // ListTile provides, so null keeps its own default.
+                        title: Text(
+                          location.displayName,
+                          style: widget.textStyles.locationListTitle,
+                        ),
+                        subtitle: _showCountry
+                            ? Text(
+                                location.country,
+                                style: widget.textStyles.locationListSubtitle,
+                              )
+                            : null,
                         titleAlignment: ListTileTitleAlignment.center,
                         onTap: () => widget.onSelect?.call(location),
                       );

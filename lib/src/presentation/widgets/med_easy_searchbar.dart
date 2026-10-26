@@ -1,6 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/utils/common_utils.dart';
+import '../core/ibadah_text_styles.dart';
 import '../core/ibadah_theme.dart';
 
 class MedEasySearchbar extends StatelessWidget {
@@ -11,10 +13,12 @@ class MedEasySearchbar extends StatelessWidget {
   final Function(String)? onQuerySubmit;
   final Function()? onTap;
   final IbadahTheme ibadahTheme;
+  final IbadahTextStyles textStyles;
 
   const MedEasySearchbar({
     required this.ibadahTheme,
     super.key,
+    this.textStyles = const IbadahTextStyles(),
     this.hintText = 'Search location',
     this.onSearchQueryChanged,
     this.horizontalPadding = 24,
@@ -35,7 +39,20 @@ class MedEasySearchbar extends StatelessWidget {
           right: horizontalPadding,
         ),
         child: CupertinoSearchTextField(
-          style: theme.textTheme.bodyMedium,
+          style: CommonUtils.mergeTextStyle(
+            theme.textTheme.bodyMedium,
+            textStyles.searchText,
+          ),
+          // Passing any placeholderStyle replaces the field's own grey, so an
+          // override is laid over that same colour rather than handed in bare.
+          placeholderStyle: textStyles.searchHint == null
+              ? null
+              : TextStyle(
+                  color: CupertinoDynamicColor.resolve(
+                    CupertinoColors.secondaryLabel,
+                    context,
+                  ),
+                ).merge(textStyles.searchHint),
           itemColor: ibadahTheme.foregroundOnBackground,
           prefixInsets: const EdgeInsetsDirectional.fromSTEB(
             16,

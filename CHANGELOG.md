@@ -1,3 +1,32 @@
+## 0.4.0
+
+Every piece of text in the widget can now be restyled. **No breaking
+changes**: a widget that passes no `textStyles` renders exactly as before.
+
+### Added
+
+- `IbadahWidget.textStyles`, taking a new public `IbadahTextStyles` with 19
+  optional `TextStyle` fields, one per text element: header title, selected
+  location, next-prayer name and time, countdown, the five prayer columns,
+  error message, Retry button, location search text and placeholder, and the
+  picker's row title and subtitle
+- Each style is **merged** onto that element's default, so
+  `TextStyle(fontSize: 20)` changes only the size and keeps the theme's
+  colour and weight. Pass `inherit: false` to replace a default outright
+- The prayer columns are styled in layers. `prayerName`/`prayerTime` apply to
+  all five, then `previousPrayer*`, `currentPrayer*` or `upcomingPrayer*` go
+  on top according to the prayer's state, so a host can, for example, enlarge
+  only the prayer being counted down to
+- `IbadahTextStyles` is separate from `IbadahTheme`, so one set of styles
+  works across `light()`, `dark()`, `fromSeed()` and custom themes
+- A "Typography" tab in the example app, and a Text styles section in the
+  README
+
+### Fixed
+
+- README: the `previousPrayerColor` row had come loose from the theme
+  properties table and was sitting under the gradient section
+
 ## 0.3.1
 
 - Fix: opening the location picker tripped a framework assertion on Flutter

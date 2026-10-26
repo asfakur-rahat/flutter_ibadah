@@ -54,6 +54,12 @@ class CommonUtils {
     return formattedTime;
   }
 
+  /// Layers a host-supplied [override] from `IbadahTextStyles` onto the
+  /// package's [base] style. Either may be `null`; an override with
+  /// `inherit: false` replaces the base outright (`TextStyle.merge` semantics).
+  static TextStyle? mergeTextStyle(TextStyle? base, TextStyle? override) =>
+      base?.merge(override) ?? override;
+
   static void debugLog(String logMessage) {
     if (kDebugMode) {
       log(logMessage);

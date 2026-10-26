@@ -55,7 +55,7 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 4, vsync: this);
+  late final TabController _tabs = TabController(length: 5, vsync: this);
 
   String currentLocale = 'en';
   bool isDarkTheme = false;
@@ -113,6 +113,7 @@ class _MyHomePageState extends State<MyHomePage>
                 Tab(text: 'Bangladesh'),
                 Tab(text: 'Calculation'),
                 Tab(text: 'Theming'),
+                Tab(text: 'Typography'),
               ],
             ),
           ),
@@ -123,6 +124,7 @@ class _MyHomePageState extends State<MyHomePage>
               _buildBangladeshTab(),
               _buildCalculationTab(),
               _buildThemingTab(),
+              _buildTypographyTab(),
             ],
           ),
         ),
@@ -416,6 +418,68 @@ class _MyHomePageState extends State<MyHomePage>
               upcomingPrayerColor: Color(0xFF575660),
             ),
           ),
+        ),
+      ],
+    );
+  }
+
+  // ----------------------------------------------------------- Typography ---
+
+  /// Every text element can be restyled through `IbadahTextStyles`. Each
+  /// style is merged onto the default, so only what is named changes.
+  static const IbadahTextStyles _customTextStyles = IbadahTextStyles(
+    title: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+    location: TextStyle(fontWeight: FontWeight.w600),
+    nextPrayerName: TextStyle(fontSize: 20, letterSpacing: 0.5),
+    // Tabular figures stop the countdown from jittering as digits change.
+    countdown: TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      fontFeatures: [FontFeature.tabularFigures()],
+    ),
+    prayerTime: TextStyle(fontFeatures: [FontFeature.tabularFigures()]),
+    currentPrayerName: TextStyle(fontWeight: FontWeight.w900),
+    currentPrayerTime: TextStyle(fontWeight: FontWeight.w900),
+    previousPrayerTime: TextStyle(decoration: TextDecoration.lineThrough),
+    locationListTitle: TextStyle(fontWeight: FontWeight.w600),
+    locationListSubtitle: TextStyle(fontStyle: FontStyle.italic),
+  );
+
+  Widget _buildTypographyTab() {
+    return _page(
+      children: [
+        _note(
+          'IbadahTextStyles overrides any text element individually. Each '
+          'style is merged onto the default, so a style that only sets a '
+          'font size keeps the theme\'s colour and weight.',
+        ),
+        _section(
+          'Default text styles',
+          IbadahWidget(
+            locations: worldLocations,
+            currentLocale: currentLocale,
+            supportedLocals: demoLocales,
+            ibadahStrings: demoStrings,
+            ibadahTheme: _theme,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _section(
+          'Custom IbadahTextStyles',
+          IbadahWidget(
+            locations: worldLocations,
+            currentLocale: currentLocale,
+            supportedLocals: demoLocales,
+            ibadahStrings: demoStrings,
+            ibadahTheme: _theme,
+            textStyles: _customTextStyles,
+          ),
+        ),
+        const SizedBox(height: 12),
+        _note(
+          'Bigger title and countdown, the highlighted prayer in black '
+          'weight, passed prayers struck through. Open the location picker '
+          'to see the row styles.',
         ),
       ],
     );

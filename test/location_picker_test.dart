@@ -175,4 +175,105 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('Localized location lists', () {
+    Widget host(
+      String locale,
+      List<IbadahLocation> locations, {
+      IbadahLocation? initialLocation,
+    }) =>
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: IbadahWidget(
+                ibadahTheme: IbadahTheme.light(),
+                currentLocale: locale,
+                supportedLocals: const ['en', 'bn'],
+                ibadahStrings: const [IbadahStrings(), IbadahStrings()],
+                locations: locations,
+                initialLocation: initialLocation,
+              ),
+            ),
+          ),
+        );
+
+    test('bangladeshDistrictsBn labels every one of the 64 districts', () {
+      expect(bangladeshDistrictsBn, hasLength(64));
+      for (final district in bangladeshDistricts) {
+        expect(
+          bangladeshDistrictsBn.where(district.isSamePlace),
+          hasLength(1),
+          reason: district.city,
+        );
+      }
+      expect(bangladeshDistrictsBn.every((d) => d.label != null), isTrue);
+    });
+
+    test('isSamePlace ignores the label', () {
+      const en = IbadahLocation(city: 'Sylhet', country: 'Bangladesh');
+      const bn =
+          IbadahLocation(city: 'Sylhet', country: 'Bangladesh', label: 'সিলেট');
+      expect(en == bn, isFalse);
+      expect(en.isSamePlace(bn), isTrue);
+      expect(
+        en.isSamePlace(const IbadahLocation(city: 'Sylhet', country: 'UK')),
+        isFalse,
+      );
+    });
+
+    testWidgets('a locale switch keeps the selected district',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(host(
+        'en',
+        bangladeshDistricts,
+        initialLocation: const IbadahLocation(
+          city: 'Sylhet',
+          country: 'Bangladesh',
+        ),
+      ));
+      await settle(tester);
+      expect(find.text('Sylhet'), findsOneWidget);
+
+      // Same places, Bengali labels: the selection must follow, not reset.
+      await tester.pumpWidget(host('bn', bangladeshDistrictsBn));
+      await settle(tester);
+      expect(find.text('সিলেট'), findsOneWidget);
+      expect(find.text('Sylhet'), findsNothing);
+      expect(find.text('ঢাকা'), findsNothing);
+
+      await tester.pumpWidget(host('en', bangladeshDistricts));
+      await settle(tester);
+      expect(find.text('Sylhet'), findsOneWidget);
+    });
+
+    testWidgets('a relabelled list still opens on Dhaka by default',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(host('bn', bangladeshDistrictsBn));
+      await settle(tester);
+
+      // Not the list's first entry, কক্সবাজার.
+      expect(find.text('ঢাকা'), findsOneWidget);
+    });
+
+    testWidgets('a place the new list does not offer still falls back',
+        (WidgetTester tester) async {
+      await tester.pumpWidget(host(
+        'en',
+        bangladeshDistricts,
+        initialLocation: const IbadahLocation(
+          city: 'Sylhet',
+          country: 'Bangladesh',
+        ),
+      ));
+      await settle(tester);
+
+      await tester.pumpWidget(host('en', const [
+        IbadahLocation(city: 'Dhaka', country: 'Bangladesh'),
+        IbadahLocation(city: 'Khulna', country: 'Bangladesh'),
+      ]));
+      await settle(tester);
+      expect(find.text('Dhaka'), findsOneWidget);
+      expect(find.text('Sylhet'), findsNothing);
+    });
+  });
 }

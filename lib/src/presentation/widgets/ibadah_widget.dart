@@ -85,8 +85,9 @@ class IbadahWidget extends StatefulWidget {
 
   /// The location to show on first run, when nothing is cached yet.
   ///
-  /// Must be one of [locations]. When omitted, Dhaka is used if it is in
-  /// [locations], otherwise the first entry.
+  /// Must be one of [locations], matched by city and country (the label may
+  /// differ). When omitted, Dhaka is used if it is in [locations], otherwise
+  /// the first entry.
   final IbadahLocation? initialLocation;
 
   /// Whose convention to follow when computing the prayer times.
@@ -171,11 +172,23 @@ class _IbadahWidgetState extends State<IbadahWidget>
   /// The initial location, resolved from [IbadahWidget.initialLocation] with a
   /// Dhaka-preferring fallback so existing widgets open on the city they
   /// always have.
-  IbadahLocation get _defaultLocation =>
-      widget.initialLocation ??
-      (widget.locations.contains(kDefaultIbadahLocation)
-          ? kDefaultIbadahLocation
-          : widget.locations.first);
+  IbadahLocation get _defaultLocation {
+    final initial = widget.initialLocation;
+    if (initial != null) return _findPlace(initial) ?? initial;
+    return _findPlace(kDefaultIbadahLocation) ?? widget.locations.first;
+  }
+
+  /// The entry of [IbadahWidget.locations] for the same place as [location],
+  /// whatever its label, or null when the list does not offer that place.
+  ///
+  /// Returning the list's own entry is what picks up a relabelled list: after
+  /// a locale switch the header shows `'সিলেট'` rather than keeping `'Sylhet'`.
+  IbadahLocation? _findPlace(IbadahLocation location) {
+    for (final candidate in widget.locations) {
+      if (candidate.isSamePlace(location)) return candidate;
+    }
+    return null;
+  }
 
   /// The UTC offset of the city currently on screen, once known.
   Duration? get _utcOffset => salatTimeEntity.value.utcOffset == Duration.zero
@@ -221,12 +234,22 @@ class _IbadahWidgetState extends State<IbadahWidget>
         oldWidget.school != widget.school) {
       _fetchSalatTime(selectedLocation.value);
     }
-    // If the host swapped the list out from under a selection that is no
-    // longer offered, fall back rather than keep showing an unreachable city.
-    if (!widget.locations.contains(selectedLocation.value)) {
+    // The host may swap the list on a locale change (same cities, new
+    // labels): keep the selected place and take on its new label. Only a
+    // place the new list no longer offers falls back to the default.
+    final current = selectedLocation.value;
+    final kept = _findPlace(current);
+    if (kept == null) {
       final fallback = _defaultLocation;
       selectedLocation.value = fallback;
       _fetchSalatTime(fallback);
+    } else if (kept != current) {
+      // A relabel is not a new place, so no refetch — but the bloc must know
+      // the new value, or the picker would refetch the same city on reselect.
+      selectedLocation.value = kept;
+      if (_ibadahBloc.selectedLocation?.isSamePlace(kept) ?? false) {
+        _ibadahBloc.selectedLocation = kept;
+      }
     }
   }
 
@@ -308,7 +331,9 @@ class _IbadahWidgetState extends State<IbadahWidget>
     }
     final cached = IbadahLocation.decode(raw);
     if (cached == null) return _defaultLocation;
-    return widget.locations.contains(cached) ? cached : _defaultLocation;
+    // Match by place: the cached label is from whatever locale was active
+    // when it was saved, which need not be today's.
+    return _findPlace(cached) ?? _defaultLocation;
   }
 
   /// The single dispatch point for [FetchSalatTime].

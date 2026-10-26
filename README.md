@@ -106,6 +106,15 @@ Use `label` when the text shown to the user should differ from what is sent:
 const IbadahLocation(city: 'Dhaka', country: 'Bangladesh', label: 'ঢাকা')
 ```
 
+For Bengali, `bangladeshDistrictsBn` has the same 64 districts with Bengali
+labels, sorted in Bengali order. Swap lists with the locale. The selected
+district is kept, because locations are matched by city and country, not by
+label:
+
+```dart
+locations: locale == 'bn' ? bangladeshDistrictsBn : bangladeshDistricts,
+```
+
 The default list is exported as `bangladeshDistricts`, so you can extend rather
 than replace it:
 

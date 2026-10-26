@@ -1,3 +1,29 @@
+## 0.4.2
+
+Bengali district names, and switching locale no longer resets the selected
+city. **No breaking changes.**
+
+### Added
+
+- **`bangladeshDistrictsBn`**: the 64 districts with Bengali labels, sorted in
+  Bengali alphabetical order. `city` and `country` stay in English for the
+  API. Pair it with `bangladeshDistricts` and switch on the locale:
+  `locations: locale == 'bn' ? bangladeshDistrictsBn : bangladeshDistricts`
+- `IbadahLocation.isSamePlace`, which compares city and country and ignores
+  the label
+
+### Fixed
+
+- **A locale switch reset the location to Dhaka.** When the host passed a list
+  with labels in another language, the selected city no longer matched by
+  `==` (which includes the label), so the widget fell back to the default and
+  refetched it. Locations are now matched by place: the selection is kept, its
+  label follows the new list, and nothing is refetched
+- The cached location is matched the same way, so it survives a restart in a
+  different locale
+- A list whose Dhaka entry has a label opened on its first entry instead of
+  Dhaka
+
 ## 0.4.1
 
 The widget now fits every screen it is put on: flip-phone cover screens,

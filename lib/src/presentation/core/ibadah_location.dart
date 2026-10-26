@@ -41,6 +41,14 @@ class IbadahLocation {
   /// What the API receives as its `address` query parameter.
   String get address => '$city,$country';
 
+  /// Whether [other] is the same place, ignoring [label].
+  ///
+  /// `==` compares the label too, so `'Sylhet'` and `'সিলেট'` are different
+  /// values. This is what keeps a selection alive when the host swaps in a
+  /// list with labels in another language.
+  bool isSamePlace(IbadahLocation other) =>
+      other.city == city && other.country == country;
+
   /// Whether [query] matches this location, used by the picker's search field.
   bool matches(String query) {
     final q = query.trim().toLowerCase();

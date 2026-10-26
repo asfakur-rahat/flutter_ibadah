@@ -3,6 +3,8 @@ import 'package:flutter_ibadah/src/core/utils/svg_color_mapper.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/utils/common_utils.dart';
+import '../../domain/entities/salat_time_table_entity.dart';
+import '../core/ibadah_layout.dart';
 import '../core/ibadah_strings.dart';
 import '../core/ibadah_text_styles.dart';
 import '../core/ibadah_theme.dart';
@@ -22,6 +24,9 @@ class SalahTimeWidget extends StatelessWidget {
   /// wall clock rather than the device's.
   final Duration? utcOffset;
 
+  /// Icon and text sizes for the row this column sits in.
+  final IbadahDimensions dimensions;
+
   const SalahTimeWidget({
     super.key,
     required this.iconPath,
@@ -34,6 +39,7 @@ class SalahTimeWidget extends StatelessWidget {
     required this.ibadahStrings,
     required this.currentPrayer,
     this.utcOffset,
+    this.dimensions = const IbadahDimensions.regular(),
   });
 
   bool _isActive(DateTime? time) {
@@ -75,9 +81,12 @@ class SalahTimeWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final defaultStyle = Theme.of(context).textTheme.titleSmall?.copyWith(
           color: _stateColor,
-          fontSize: CommonUtils.getSp(14, context),
+          fontSize: dimensions.prayerFontSize,
         );
-    return SizedBox(
+    // Shrinks rather than overflows when five columns do not fit — a cover
+    // screen, or a large accessibility text scale.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
       child: Column(
         children: [
           Container(
@@ -93,7 +102,7 @@ class SalahTimeWidget extends StatelessWidget {
                         : ibadahTheme.salatIconBackground?.withAlpha(100)
                     : const Color(0XffF8F8FF)),
             child: Padding(
-              padding: const EdgeInsets.all(10.0),
+              padding: EdgeInsets.all(dimensions.iconPadding),
               child: Center(
                 child: SvgPicture(
                   SvgAssetLoader(
@@ -103,13 +112,13 @@ class SalahTimeWidget extends StatelessWidget {
                       toColor: _stateColor,
                     ),
                   ),
-                  height: 30,
-                  width: 30,
+                  height: dimensions.iconSize,
+                  width: dimensions.iconSize,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: dimensions.labelGap),
           Text(
             title,
             style: _resolveStyle(
@@ -149,6 +158,76 @@ class SalahTimeWidget extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The five prayer columns, each given an equal share of the row.
+class PrayerTimesRow extends StatelessWidget {
+  final SalatTimeTableEntity timeTable;
+  final String currentPrayer;
+  final IbadahTheme ibadahTheme;
+  final IbadahTextStyles textStyles;
+  final List<String> supportedLocals;
+  final List<IbadahStrings> ibadahStrings;
+  final String currentLocale;
+  final IbadahDimensions dimensions;
+
+  const PrayerTimesRow({
+    super.key,
+    required this.timeTable,
+    required this.currentPrayer,
+    required this.ibadahTheme,
+    this.textStyles = const IbadahTextStyles(),
+    required this.supportedLocals,
+    required this.ibadahStrings,
+    required this.currentLocale,
+    this.dimensions = const IbadahDimensions.regular(),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = CommonUtils.getIbadahString(
+      supportedLocals: supportedLocals,
+      ibadahStrings: ibadahStrings,
+      currentLocale: currentLocale,
+    );
+
+    Widget column(String title, String iconPath, DateTime? startTime) {
+      return Expanded(
+        child: SalahTimeWidget(
+          // Titles are what `currentPrayer` is matched against, so they must
+          // come from the same `getIbadahString` lookup as NextPrayerWidget's.
+          key: ValueKey(title + currentLocale),
+          ibadahTheme: ibadahTheme,
+          textStyles: textStyles,
+          currentLocale: currentLocale,
+          supportedLocals: supportedLocals,
+          ibadahStrings: ibadahStrings,
+          iconPath: iconPath,
+          title: title,
+          startTime: startTime,
+          currentPrayer: currentPrayer,
+          utcOffset: timeTable.utcOffset,
+          dimensions: dimensions,
+        ),
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        column(strings.fajr, 'assets/icons/ic_fajr.svg', timeTable.fajr),
+        timeTable.isFriday
+            ? column(
+                strings.jummah, 'assets/icons/ic_jummah.svg', timeTable.dhuhr)
+            : column(
+                strings.dhuhr, 'assets/icons/ic_duhr.svg', timeTable.dhuhr),
+        column(strings.asr, 'assets/icons/ic_asr.svg', timeTable.asr),
+        column(
+            strings.maghrib, 'assets/icons/ic_maghrib.svg', timeTable.maghrib),
+        column(strings.isha, 'assets/icons/ic_isha.svg', timeTable.isha),
+      ],
     );
   }
 }

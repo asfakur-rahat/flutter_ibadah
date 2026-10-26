@@ -66,17 +66,6 @@ class CommonUtils {
     }
   }
 
-  static double getSp(num val, BuildContext context) {
-    double height = val * MediaQuery.sizeOf(context).height / 100;
-    double width = val * MediaQuery.sizeOf(context).width / 100;
-    return val *
-        (((width + height) +
-                (MediaQuery.of(context).devicePixelRatio *
-                    MediaQuery.of(context).size.aspectRatio)) /
-            2.08) /
-        100;
-  }
-
   static String formatNumber(String number, {String locale = 'en'}) {
     final buffer = StringBuffer();
 

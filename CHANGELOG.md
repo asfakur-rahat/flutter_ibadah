@@ -1,3 +1,44 @@
+## 0.4.1
+
+The widget now fits every screen it is put on: flip-phone cover screens,
+phones, landscape, tablets and foldables, at any pixel density and text
+scale. **No API changes**: the widget picks its layout from the width it is
+given.
+
+### Added
+
+- **Two-pane layout from 600dp.** On tablets, unfolded foldables and landscape
+  phones, the header and countdown sit beside the five prayers instead of
+  above them. Below 600dp the stacked layout is unchanged
+- **Hinge-aware split.** When a physical hinge or a half-open fold runs
+  vertically through the widget (Surface Duo, a foldable in book posture), the
+  content is laid out on either side of it, so no text sits under the hinge.
+  Flat folds and camera cutouts are ignored
+- Folding, unfolding or rotating keeps the countdown's state; nothing is
+  reset or refetched
+- The location picker opens on the widget's own half of a foldable and is
+  capped at 640dp wide, matching Material 3, also under Material 2
+- A "Layout" tab in the example app with width and text-scale sliders
+
+### Fixed
+
+- **Pixel density was counted twice.** Prayer-column text was sized from the
+  screen dimensions *plus* `devicePixelRatio`, although logical pixels already
+  account for density. It came out at ~9.5sp on small phones and ~22sp on
+  tablets, whatever the widget's actual width. It is now 12sp at a 390dp row,
+  scaled with the row's own width and clamped to 10.2–15sp. Prayer columns
+  therefore render **noticeably smaller on tablets** than in 0.4.0; that is
+  intended. A `prayerName`/`prayerTime` font size in `IbadahTextStyles` still
+  overrides it
+- Overflow stripes on narrow widths and at large accessibility text scales:
+  - a long city name in the header now ellipsizes
+  - the next-prayer time wraps under its name
+  - the "something went wrong" fallback wraps
+  - the five prayer columns shrink to fit rather than overflow
+- The location list was a quarter of the screen height, about one and a half
+  rows on a landscape phone. It now keeps at least three rows and shrinks for
+  the keyboard instead of overflowing
+
 ## 0.4.0
 
 Every piece of text in the widget can now be restyled. **No breaking

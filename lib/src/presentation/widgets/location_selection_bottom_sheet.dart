@@ -61,40 +61,48 @@ class _LocationSelectionBottomSheetState
                   widget.locations.where((e) => e.matches(query)).toList();
             },
           ),
-          SizedBox(
-            height: MediaQuery.sizeOf(context).height * .25,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: ValueListenableBuilder(
-                valueListenable: locationList,
-                builder: (_, list, __) {
-                  return ListView.separated(
-                    itemCount: list.length,
-                    itemBuilder: (_, int index) {
-                      final location = list[index];
-                      return ListTile(
-                        // A Text style merges onto the DefaultTextStyle the
-                        // ListTile provides, so null keeps its own default.
-                        title: Text(
-                          location.displayName,
-                          style: widget.textStyles.locationListTitle,
-                        ),
-                        subtitle: _showCountry
-                            ? Text(
-                                location.country,
-                                style: widget.textStyles.locationListSubtitle,
-                              )
-                            : null,
-                        titleAlignment: ListTileTitleAlignment.center,
-                        onTap: () => widget.onSelect?.call(location),
-                      );
-                    },
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  );
-                },
+          // Flexible so an open keyboard shrinks the list rather than
+          // overflowing the sheet; the floor keeps ~3 rows on a landscape
+          // phone, where a quarter of the height was barely more than one.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: (MediaQuery.sizeOf(context).height * .3)
+                    .clamp(240.0, 420.0),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ValueListenableBuilder(
+                  valueListenable: locationList,
+                  builder: (_, list, __) {
+                    return ListView.separated(
+                      itemCount: list.length,
+                      itemBuilder: (_, int index) {
+                        final location = list[index];
+                        return ListTile(
+                          // A Text style merges onto the DefaultTextStyle the
+                          // ListTile provides, so null keeps its own default.
+                          title: Text(
+                            location.displayName,
+                            style: widget.textStyles.locationListTitle,
+                          ),
+                          subtitle: _showCountry
+                              ? Text(
+                                  location.country,
+                                  style: widget.textStyles.locationListSubtitle,
+                                )
+                              : null,
+                          titleAlignment: ListTileTitleAlignment.center,
+                          onTap: () => widget.onSelect?.call(location),
+                        );
+                      },
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    );
+                  },
+                ),
               ),
             ),
-          )
+          ),
         ],
       ),
     );

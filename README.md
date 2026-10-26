@@ -23,7 +23,8 @@ A beautiful, customizable Flutter widget for displaying Islamic prayer times wit
 - 🎨 Customizable theming with seed color support
 - ✍️ Every text element individually restylable with `IbadahTextStyles`
 - 📍 Searchable location selection
-- 📱 Responsive design
+- 📱 Responsive: adapts to the width it is given, from a flip-phone cover screen to a tablet, at any pixel density and text scale
+- 📖 Foldable-aware: two panes when unfolded, split around the hinge in book posture
 - 🌓 Built-in light and dark themes
 - 🔄 Automatic recovery: retries a failed fetch with backoff and refetches at midnight
 - 🎛️ `IbadahController` for manual refresh (pull-to-refresh, app resume, your own connectivity listener)
@@ -317,7 +318,7 @@ with `light()`, `dark()`, `fromSeed()` and custom themes.
 | `nextPrayerName` | "Upcoming: Asr" | `textTheme.titleMedium`, bold |
 | `nextPrayerTime` | "( 3:45 PM )" beside it | `textTheme.bodyMedium` |
 | `countdown` | "Start in: 01:02:03" | `textTheme.labelLarge`, `currentPrayerColor` |
-| `prayerName` | Prayer name, all five columns | `textTheme.titleSmall`, responsive 14sp, state colour |
+| `prayerName` | Prayer name, all five columns | `textTheme.titleSmall`, 12sp scaled with the row width (10.2–15sp), state colour |
 | `prayerTime` | Prayer start time, all five columns | same as `prayerName` |
 | `previousPrayerName` / `previousPrayerTime` | Layered on top for prayers already passed today | — |
 | `currentPrayerName` / `currentPrayerTime` | Layered on top for the highlighted prayer (the one being counted down to) | — |
@@ -333,6 +334,36 @@ The prayer columns are built in layers: the default (carrying the
 past / current / upcoming colour from `IbadahTheme`), then `prayerName` /
 `prayerTime`, then the matching `previous*`, `current*` or `upcoming*` style.
 A colour set in any layer overrides the theme's state colour.
+
+### Responsive layout & foldables 📱
+
+The widget lays itself out from the width its parent gives it, not from the
+screen, so it fits a narrow sidebar on a tablet as well as a full-width phone.
+No setup is needed.
+
+- **Below 600dp**: header, countdown and prayers stacked, the phone layout.
+- **From 600dp** (tablets, unfolded foldables, landscape phones): header
+  and countdown on the left, the five prayers on the right.
+- **Hinge-aware**: when a physical hinge (Surface Duo) or a half-open fold
+  (a foldable in book posture) runs vertically through the widget, the content
+  is split on either side of it, so nothing sits under the hinge. If either
+  side would be narrower than 160dp, the hinge is ignored. A horizontal
+  (tabletop) fold is not handled, because the widget is short enough that it
+  rarely straddles one.
+- **Fold and unfold safely**: switching layouts keeps the countdown running.
+  Nothing is refetched or reset.
+- **Pixel density**: all sizes are logical pixels and every icon is an SVG,
+  so the widget renders identically at 1x and 3.5x.
+- **Text scale**: the user's accessibility text size is respected, never
+  clamped. Prayer columns shrink to fit, and the header and next-prayer line
+  wrap or ellipsize instead of overflowing.
+- **Location picker**: opens on the widget's own half of a foldable, is
+  capped at 640dp wide on tablets, and keeps several rows visible on a
+  landscape phone.
+
+The prayer columns' icons and text scale gently with the width of the prayer
+row (0.85x–1.25x of their 390dp-row size). A size set in `IbadahTextStyles`
+always wins over that scaling.
 
 ### Localization
 
@@ -501,6 +532,7 @@ For a complete example, check out the `example` directory.
 - ✅ Worldwide locations with per-city timezones
 - ✅ Configurable calculation method and school
 - ✅ Per-element text styles
+- ✅ Responsive and foldable-aware layout
 - ⬜ Prayer notifications
 - ⬜ Qibla direction
 - ⬜ Hijri calendar integration

@@ -55,7 +55,7 @@ class MyHomePage extends StatefulWidget {
 
 class _MyHomePageState extends State<MyHomePage>
     with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 5, vsync: this);
+  late final TabController _tabs = TabController(length: 6, vsync: this);
 
   String currentLocale = 'en';
   bool isDarkTheme = false;
@@ -67,6 +67,10 @@ class _MyHomePageState extends State<MyHomePage>
   /// Driven by the dropdowns on the "Calculation" tab.
   IbadahCalculationMethod method = IbadahCalculationMethod.karachi;
   IbadahSchool school = IbadahSchool.hanafi;
+
+  /// Driven by the sliders on the "Layout" tab.
+  double layoutWidth = 360;
+  double textScale = 1;
 
   IbadahTheme get _theme =>
       isDarkTheme ? IbadahTheme.dark() : IbadahTheme.light();
@@ -114,6 +118,7 @@ class _MyHomePageState extends State<MyHomePage>
                 Tab(text: 'Calculation'),
                 Tab(text: 'Theming'),
                 Tab(text: 'Typography'),
+                Tab(text: 'Layout'),
               ],
             ),
           ),
@@ -125,6 +130,7 @@ class _MyHomePageState extends State<MyHomePage>
               _buildCalculationTab(),
               _buildThemingTab(),
               _buildTypographyTab(),
+              _buildLayoutTab(),
             ],
           ),
         ),
@@ -480,6 +486,57 @@ class _MyHomePageState extends State<MyHomePage>
           'Bigger title and countdown, the highlighted prayer in black '
           'weight, passed prayers struck through. Open the location picker '
           'to see the row styles.',
+        ),
+      ],
+    );
+  }
+
+  // --------------------------------------------------------------- Layout ---
+
+  /// The widget at any width and text scale, to try the cover-screen, phone,
+  /// two-pane and tablet layouts on one device.
+  Widget _buildLayoutTab() {
+    return _page(
+      children: [
+        _note(
+          'The widget lays itself out from the width it is given, not the '
+          'screen: stacked below 600dp, header and countdown beside the '
+          'prayers from 600dp. On a foldable in book posture it also splits '
+          'around the hinge.',
+        ),
+        Text('Width: ${layoutWidth.round()}dp'),
+        Slider(
+          min: 240,
+          max: 1200,
+          divisions: 96,
+          value: layoutWidth,
+          onChanged: (value) => setState(() => layoutWidth = value),
+        ),
+        Text('Text scale: ${textScale.toStringAsFixed(1)}x'),
+        Slider(
+          min: 1,
+          max: 2,
+          divisions: 10,
+          value: textScale,
+          onChanged: (value) => setState(() => textScale = value),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(
+            width: layoutWidth,
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: textScale,
+              maxScaleFactor: textScale,
+              child: IbadahWidget(
+                locations: worldLocations,
+                currentLocale: currentLocale,
+                supportedLocals: demoLocales,
+                ibadahStrings: demoStrings,
+                ibadahTheme: _theme,
+              ),
+            ),
+          ),
         ),
       ],
     );

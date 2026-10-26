@@ -135,26 +135,29 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
   Widget build(BuildContext context) {
     return _nextPrayerTime == null
         ? Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  CommonUtils.getIbadahString(
-                    supportedLocals: widget.supportedLocals,
-                    ibadahStrings: widget.ibadahStrings,
-                    currentLocale: widget.currentLocale,
-                  ).somethingWentWrong,
-                  style: widget.textStyles.errorMessage,
-                ),
-              ],
+            // A bare Text, not one in a Row, so a long translation wraps on a
+            // narrow screen instead of overflowing.
+            child: Text(
+              CommonUtils.getIbadahString(
+                supportedLocals: widget.supportedLocals,
+                ibadahStrings: widget.ibadahStrings,
+                currentLocale: widget.currentLocale,
+              ).somethingWentWrong,
+              textAlign: TextAlign.center,
+              style: widget.textStyles.errorMessage,
             ),
           )
         : Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              // A Wrap, not a Row, so on a narrow screen or at a large text
+              // scale the time drops under the name instead of overflowing.
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
                 children: [
                   Text(
                     '${CommonUtils.getIbadahString(
@@ -170,7 +173,6 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
                       widget.textStyles.nextPrayerName,
                     ),
                   ),
-                  const SizedBox(width: 8),
                   Text(
                     '( ${CommonUtils.formatNumber(
                       CommonUtils.formatTimeDefault(
@@ -207,6 +209,7 @@ class _NextPrayerWidgetState extends State<NextPrayerWidget> {
                       const Duration(seconds: 0)),
                   locale: widget.currentLocale,
                 )}',
+                textAlign: TextAlign.center,
                 style: CommonUtils.mergeTextStyle(
                   Theme.of(context)
                       .textTheme

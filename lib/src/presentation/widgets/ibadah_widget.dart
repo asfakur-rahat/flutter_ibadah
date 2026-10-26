@@ -15,6 +15,7 @@ import 'package:flutter_ibadah/src/presentation/core/ibadah_theme.dart';
 import 'package:flutter_ibadah/src/presentation/core/bangladesh_districts.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_calculation.dart';
 import 'package:flutter_ibadah/src/presentation/core/ibadah_location.dart';
+import 'package:flutter_ibadah/src/presentation/core/ibadah_layout.dart';
 import 'package:flutter_ibadah/src/presentation/widgets/location_selection_bottom_sheet.dart';
 import 'package:flutter_ibadah/src/presentation/widgets/salah_time_widget.dart';
 import 'package:flutter_svg/svg.dart';
@@ -156,6 +157,17 @@ class _IbadahWidgetState extends State<IbadahWidget>
   /// Whether the last failure was the API rejecting the address itself.
   bool _lastFailureWasLocation = false;
 
+  /// Keeps the countdown's state — and its once-a-second timer — when a fold,
+  /// unfold or rotation moves it between the stacked and two-pane layouts.
+  final GlobalKey _nextPrayerKey = GlobalKey();
+
+  /// A vertical hinge or half-open fold running through this widget, in its
+  /// own coordinates. Always null on devices without display features.
+  final ValueNotifier<Rect?> _hinge = ValueNotifier(null);
+  List<DisplayFeature> _displayFeatures = const [];
+  ScrollPosition? _scrollPosition;
+  bool _hingeCheckScheduled = false;
+
   /// The initial location, resolved from [IbadahWidget.initialLocation] with a
   /// Dhaka-preferring fallback so existing widgets open on the city they
   /// always have.
@@ -216,6 +228,45 @@ class _IbadahWidgetState extends State<IbadahWidget>
       selectedLocation.value = fallback;
       _fetchSalatTime(fallback);
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Scrolling moves the widget without rebuilding it, so it can slide on
+    // or off a hinge; re-check whenever the enclosing scrollable moves.
+    final position = Scrollable.maybeOf(context)?.position;
+    if (!identical(position, _scrollPosition)) {
+      _scrollPosition?.removeListener(_scheduleHingeCheck);
+      _scrollPosition = position;
+      _scrollPosition?.addListener(_scheduleHingeCheck);
+    }
+  }
+
+  /// Re-measures [_hinge] once the current frame is laid out.
+  void _scheduleHingeCheck() {
+    // Nothing to measure against, and nothing stale to clear.
+    if (_displayFeatures.isEmpty && _hinge.value == null) return;
+    if (_hingeCheckScheduled) return;
+    _hingeCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _hingeCheckScheduled = false;
+      if (!mounted) return;
+      Rect? hinge;
+      final box = context.findRenderObject();
+      if (_displayFeatures.isNotEmpty && box is RenderBox && box.hasSize) {
+        hinge = separatingVerticalFeature(
+          box.localToGlobal(Offset.zero) & box.size,
+          _displayFeatures,
+        );
+      }
+      // Only the horizontal span drives the layout. Comparing the height too
+      // would re-trigger once the split changes the widget's own height.
+      final current = _hinge.value;
+      if (hinge?.left != current?.left || hinge?.right != current?.right) {
+        _hinge.value = hinge;
+      }
+    });
   }
 
   void _initHive() async {
@@ -359,6 +410,8 @@ class _IbadahWidgetState extends State<IbadahWidget>
     _midnightTimer?.cancel();
     _completePendingFetch();
     widget.controller?.detach(this);
+    _scrollPosition?.removeListener(_scheduleHingeCheck);
+    _hinge.dispose();
     periodicRefresh.dispose();
     selectedLocation.dispose();
     salatTimeEntity.dispose();
@@ -444,8 +497,358 @@ class _IbadahWidgetState extends State<IbadahWidget>
     );
   }
 
+  /// The widget's own centre on screen, so the location sheet opens on the
+  /// same half of a foldable as the widget rather than defaulting to the left.
+  Offset? _anchorPoint() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
+
+  void _openLocationPicker() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: widget.ibadahTheme.foregroundOnPrimary,
+      barrierColor: const Color(0x1A1925A6),
+      enableDrag: true,
+      isDismissible: true,
+      isScrollControlled: true,
+      anchorPoint: _anchorPoint(),
+      // Material 3 already caps sheets at 640; Material 2 hosts would
+      // otherwise get one stretched across a whole tablet.
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        child: PopScope(
+          canPop: true,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(
+              sigmaX: 14,
+              sigmaY: 14,
+            ),
+            child: SafeArea(
+              child: Padding(
+                padding: MediaQuery.of(context).viewInsets,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 36,
+                      // Not the screen width: on a foldable the sheet is
+                      // confined to one side of the hinge.
+                      width: double.infinity,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: widget.ibadahTheme.foregroundOnPrimary,
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(24),
+                            topRight: Radius.circular(24),
+                          ),
+                        ),
+                        child: Center(
+                          child: SizedBox(
+                            height: 6,
+                            width: 36,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: widget.ibadahTheme.border,
+                                borderRadius: BorderRadius.circular(
+                                  20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      // Material, not ColoredBox: the sheet's
+                      // ListTiles paint their ink splashes on
+                      // the nearest Material ancestor, and an
+                      // opaque box in between hides them.
+                      child: Material(
+                        color: widget.ibadahTheme.foregroundOnPrimary,
+                        child: LocationSelectionBottomSheet(
+                          ibadahTheme: widget.ibadahTheme,
+                          locations: widget.locations,
+                          textStyles: widget.textStyles,
+                          searchHintText: _strings.searchHintText,
+                          onSelect: (location) {
+                            selectedLocation.value = location;
+                            if (location != _ibadahBloc.selectedLocation) {
+                              _fetchSalatTime(location);
+                            }
+                            Navigator.of(context).pop();
+                          },
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      height: 24,
+                      width: double.infinity,
+                      child: Container(
+                        color: widget.ibadahTheme.foregroundOnPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Title and location chip. [width] is the pane the header sits in.
+  Widget _buildHeader(double width) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16, left: 16, right: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // The title is capped rather than Flexible so the chip, which is
+          // Flexible, gets all the space the title does not use — two
+          // Flexibles would each be held to half even if the other were short.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * .55),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                SvgPicture.asset(
+                  "assets/icons/ic_mosque.svg",
+                  height: 24,
+                  package: 'flutter_ibadah',
+                  colorMapper: SvgColorMapper(
+                    toColor: widget.ibadahTheme.primaryColor,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    _strings.ibadah,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: CommonUtils.mergeTextStyle(
+                      Theme.of(context).textTheme.titleLarge,
+                      widget.textStyles.title,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: GestureDetector(
+              onTap: _openLocationPicker,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: widget.ibadahTheme.border,
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.only(
+                    top: 4,
+                    bottom: 4,
+                    right: 16,
+                    left: 8,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Icon(
+                        Icons.location_pin,
+                        color: widget.ibadahTheme.foregroundOnBackground,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: ValueListenableBuilder(
+                          valueListenable: selectedLocation,
+                          builder: (_, location, __) {
+                            return Text(
+                              location.displayName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: CommonUtils.mergeTextStyle(
+                                Theme.of(context).textTheme.bodyLarge,
+                                widget.textStyles.location,
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The next prayer and its countdown, or the error state.
+  Widget _buildCountdown() {
+    return ValueListenableBuilder(
+      valueListenable: fetchStatus,
+      builder: (_, status, __) {
+        return ValueListenableBuilder(
+          valueListenable: salatTimeEntity,
+          builder: (_, timeTable, __) {
+            // Only replace the countdown when the fetch failed and
+            // there is nothing to show; stale times stay visible and
+            // the header button offers the retry instead.
+            if (status == IbadahFetchStatus.failure && timeTable.fajr == null) {
+              return _buildErrorState();
+            }
+            return Center(
+              child: NextPrayerWidget(
+                key: _nextPrayerKey,
+                salatTimes: timeTable,
+                utcOffset: timeTable.utcOffset,
+                ibadahTheme: widget.ibadahTheme,
+                textStyles: widget.textStyles,
+                ibadahStrings: widget.ibadahStrings,
+                supportedLocals: widget.supportedLocals,
+                currentLocale: widget.currentLocale,
+                getNextPrayerName: (prayerName) {
+                  currentPrayer.value = prayerName;
+                },
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// The five prayer columns, sized for a row [width] wide.
+  Widget _buildPrayerRow(double width) {
+    return ValueListenableBuilder(
+      valueListenable: currentPrayer,
+      builder: (_, currentPrayer, __) {
+        return ValueListenableBuilder(
+          valueListenable: salatTimeEntity,
+          builder: (_, timeTable, __) {
+            return ValueListenableBuilder(
+              valueListenable: periodicRefresh,
+              builder: (_, __, ___) {
+                return PrayerTimesRow(
+                  timeTable: timeTable,
+                  currentPrayer: currentPrayer,
+                  ibadahTheme: widget.ibadahTheme,
+                  textStyles: widget.textStyles,
+                  supportedLocals: widget.supportedLocals,
+                  ibadahStrings: widget.ibadahStrings,
+                  currentLocale: widget.currentLocale,
+                  dimensions: IbadahDimensions.forWidth(width),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// The phone layout: header, countdown and prayers stacked.
+  Widget _buildStacked(double width) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildHeader(width),
+        _buildRefreshIndicator(),
+        const Divider(height: 20),
+        _buildCountdown(),
+        const Divider(height: 20),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 8, right: 8),
+          child: _buildPrayerRow(width - 16),
+        ),
+      ],
+    );
+  }
+
+  /// Header and countdown in a [leftWidth] pane, prayers in a [rightWidth]
+  /// one, with [separator] between them — a divider, or the hinge's gap.
+  Widget _buildTwoPane({
+    required double leftWidth,
+    required double rightWidth,
+    required Widget separator,
+  }) {
+    // IntrinsicHeight lets the divider span the taller pane. Nothing below it
+    // may be a LayoutBuilder, which cannot report intrinsic sizes.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: leftWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildHeader(leftWidth),
+                _buildRefreshIndicator(),
+                const SizedBox(height: 12),
+                _buildCountdown(),
+                const SizedBox(height: 16),
+              ],
+            ),
+          ),
+          separator,
+          SizedBox(
+            width: rightWidth,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+              child: Center(child: _buildPrayerRow(rightWidth - 16)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Picks a layout for [width]: split at a hinge running through the
+  /// widget, else two panes from [kIbadahTwoPaneBreakpoint], else stacked.
+  Widget _buildLayout(double width, Rect? hinge) {
+    if (hinge != null) {
+      // The hinge is measured from the widget's outer edge, the panes from
+      // inside its border.
+      final leftWidth = hinge.left - _kBorderWidth;
+      final rightWidth = width - leftWidth - hinge.width;
+      if (leftWidth >= kIbadahMinPaneWidth &&
+          rightWidth >= kIbadahMinPaneWidth) {
+        return _buildTwoPane(
+          leftWidth: leftWidth,
+          rightWidth: rightWidth,
+          separator: SizedBox(width: hinge.width),
+        );
+      }
+    }
+    if (width >= kIbadahTwoPaneBreakpoint) {
+      const dividerWidth = 1.0;
+      final leftWidth = (width - dividerWidth) * 4 / 9;
+      return _buildTwoPane(
+        leftWidth: leftWidth,
+        rightWidth: width - dividerWidth - leftWidth,
+        separator: const VerticalDivider(width: dividerWidth),
+      );
+    }
+    return _buildStacked(width);
+  }
+
   @override
   Widget build(BuildContext context) {
+    _displayFeatures = MediaQuery.displayFeaturesOf(context);
+    _scheduleHingeCheck();
     return BlocProvider<IbadahBloc>(
       create: (_) => _ibadahBloc,
       child: Container(
@@ -457,371 +860,25 @@ class _IbadahWidgetState extends State<IbadahWidget>
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: widget.ibadahTheme.border,
+            width: _kBorderWidth,
           ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 16, left: 16, right: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      SvgPicture.asset(
-                        "assets/icons/ic_mosque.svg",
-                        height: 24,
-                        package: 'flutter_ibadah',
-                        colorMapper: SvgColorMapper(
-                          toColor: widget.ibadahTheme.primaryColor,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        CommonUtils.getIbadahString(
-                          supportedLocals: widget.supportedLocals,
-                          ibadahStrings: widget.ibadahStrings,
-                          currentLocale: widget.currentLocale,
-                        ).ibadah,
-                        style: CommonUtils.mergeTextStyle(
-                          Theme.of(context).textTheme.titleLarge,
-                          widget.textStyles.title,
-                        ),
-                      ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      showModalBottomSheet(
-                        context: context,
-                        backgroundColor: widget.ibadahTheme.foregroundOnPrimary,
-                        barrierColor: const Color(0x1A1925A6),
-                        enableDrag: true,
-                        isDismissible: true,
-                        isScrollControlled: true,
-                        builder: (context) => GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          child: PopScope(
-                            canPop: true,
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(
-                                sigmaX: 14,
-                                sigmaY: 14,
-                              ),
-                              child: SafeArea(
-                                child: Padding(
-                                  padding: MediaQuery.of(context).viewInsets,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        height: 36,
-                                        width: MediaQuery.sizeOf(context).width,
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: widget.ibadahTheme
-                                                .foregroundOnPrimary,
-                                            borderRadius: BorderRadius.only(
-                                              topLeft: Radius.circular(24),
-                                              topRight: Radius.circular(24),
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: SizedBox(
-                                              height: 6,
-                                              width: 36,
-                                              child: Container(
-                                                decoration: BoxDecoration(
-                                                  color:
-                                                      widget.ibadahTheme.border,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                    20,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Flexible(
-                                        // Material, not ColoredBox: the sheet's
-                                        // ListTiles paint their ink splashes on
-                                        // the nearest Material ancestor, and an
-                                        // opaque box in between hides them.
-                                        child: Material(
-                                          color: widget
-                                              .ibadahTheme.foregroundOnPrimary,
-                                          child: LocationSelectionBottomSheet(
-                                            ibadahTheme: widget.ibadahTheme,
-                                            locations: widget.locations,
-                                            textStyles: widget.textStyles,
-                                            searchHintText:
-                                                CommonUtils.getIbadahString(
-                                              supportedLocals:
-                                                  widget.supportedLocals,
-                                              ibadahStrings:
-                                                  widget.ibadahStrings,
-                                              currentLocale:
-                                                  widget.currentLocale,
-                                            ).searchHintText,
-                                            onSelect: (location) {
-                                              selectedLocation.value = location;
-                                              if (location !=
-                                                  _ibadahBloc
-                                                      .selectedLocation) {
-                                                _fetchSalatTime(location);
-                                              }
-                                              Navigator.of(context).pop();
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                      SizedBox(
-                                        height: 24,
-                                        width: double.infinity,
-                                        child: Container(
-                                          color: widget
-                                              .ibadahTheme.foregroundOnPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: widget.ibadahTheme.border,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          top: 4,
-                          bottom: 4,
-                          right: 16,
-                          left: 8,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Icon(
-                              Icons.location_pin,
-                              color: widget.ibadahTheme.foregroundOnBackground,
-                            ),
-                            const SizedBox(width: 6),
-                            ValueListenableBuilder(
-                              valueListenable: selectedLocation,
-                              builder: (_, location, __) {
-                                return Text(
-                                  location.displayName,
-                                  style: CommonUtils.mergeTextStyle(
-                                    Theme.of(context).textTheme.bodyLarge,
-                                    widget.textStyles.location,
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+            ValueListenableBuilder(
+              valueListenable: _hinge,
+              builder: (_, hinge, __) => LayoutBuilder(
+                builder: (_, constraints) {
+                  // A resize can move the widget across a hinge too.
+                  _scheduleHingeCheck();
+                  return _buildLayout(constraints.maxWidth, hinge);
+                },
               ),
             ),
-            _buildRefreshIndicator(),
-            const Divider(height: 20),
-            ValueListenableBuilder(
-              valueListenable: fetchStatus,
-              builder: (_, status, __) {
-                return ValueListenableBuilder(
-                  valueListenable: salatTimeEntity,
-                  builder: (_, timeTable, __) {
-                    // Only replace the countdown when the fetch failed and
-                    // there is nothing to show; stale times stay visible and
-                    // the header button offers the retry instead.
-                    if (status == IbadahFetchStatus.failure &&
-                        timeTable.fajr == null) {
-                      return _buildErrorState();
-                    }
-                    return Center(
-                      child: NextPrayerWidget(
-                        salatTimes: timeTable,
-                        utcOffset: timeTable.utcOffset,
-                        ibadahTheme: widget.ibadahTheme,
-                        textStyles: widget.textStyles,
-                        ibadahStrings: widget.ibadahStrings,
-                        supportedLocals: widget.supportedLocals,
-                        currentLocale: widget.currentLocale,
-                        getNextPrayerName: (prayerName) {
-                          currentPrayer.value = prayerName;
-                        },
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
-            const Divider(height: 20),
-            ValueListenableBuilder(
-                valueListenable: currentPrayer,
-                builder: (_, currentPrayer, __) {
-                  return ValueListenableBuilder(
-                    valueListenable: salatTimeEntity,
-                    builder: (_, timeTable, __) {
-                      return ValueListenableBuilder(
-                        valueListenable: periodicRefresh,
-                        builder: (_, __, ___) {
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: 8,
-                              left: 8,
-                              right: 8,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceAround,
-                              // mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SalahTimeWidget(
-                                  key: ValueKey(CommonUtils.getIbadahString(
-                                        supportedLocals: widget.supportedLocals,
-                                        ibadahStrings: widget.ibadahStrings,
-                                        currentLocale: widget.currentLocale,
-                                      ).fajr +
-                                      widget.currentLocale),
-                                  ibadahTheme: widget.ibadahTheme,
-                                  textStyles: widget.textStyles,
-                                  currentLocale: widget.currentLocale,
-                                  iconPath: 'assets/icons/ic_fajr.svg',
-                                  title: CommonUtils.getIbadahString(
-                                    supportedLocals: widget.supportedLocals,
-                                    ibadahStrings: widget.ibadahStrings,
-                                    currentLocale: widget.currentLocale,
-                                  ).fajr,
-                                  startTime: timeTable.fajr,
-                                  supportedLocals: widget.supportedLocals,
-                                  ibadahStrings: widget.ibadahStrings,
-                                  currentPrayer: currentPrayer,
-                                  utcOffset: timeTable.utcOffset,
-                                ),
-                                SalahTimeWidget(
-                                  key: ValueKey(CommonUtils.getIbadahString(
-                                        supportedLocals: widget.supportedLocals,
-                                        ibadahStrings: widget.ibadahStrings,
-                                        currentLocale: widget.currentLocale,
-                                      ).dhuhr +
-                                      widget.currentLocale),
-                                  ibadahTheme: widget.ibadahTheme,
-                                  textStyles: widget.textStyles,
-                                  currentLocale: widget.currentLocale,
-                                  iconPath: timeTable.isFriday
-                                      ? 'assets/icons/ic_jummah.svg'
-                                      : 'assets/icons/ic_duhr.svg',
-                                  title: timeTable.isFriday
-                                      ? CommonUtils.getIbadahString(
-                                          supportedLocals:
-                                              widget.supportedLocals,
-                                          ibadahStrings: widget.ibadahStrings,
-                                          currentLocale: widget.currentLocale,
-                                        ).jummah
-                                      : CommonUtils.getIbadahString(
-                                          supportedLocals:
-                                              widget.supportedLocals,
-                                          ibadahStrings: widget.ibadahStrings,
-                                          currentLocale: widget.currentLocale,
-                                        ).dhuhr,
-                                  startTime: timeTable.dhuhr,
-                                  supportedLocals: widget.supportedLocals,
-                                  ibadahStrings: widget.ibadahStrings,
-                                  currentPrayer: currentPrayer,
-                                  utcOffset: timeTable.utcOffset,
-                                ),
-                                SalahTimeWidget(
-                                  key: ValueKey(CommonUtils.getIbadahString(
-                                        supportedLocals: widget.supportedLocals,
-                                        ibadahStrings: widget.ibadahStrings,
-                                        currentLocale: widget.currentLocale,
-                                      ).asr +
-                                      widget.currentLocale),
-                                  ibadahTheme: widget.ibadahTheme,
-                                  textStyles: widget.textStyles,
-                                  currentLocale: widget.currentLocale,
-                                  iconPath: 'assets/icons/ic_asr.svg',
-                                  title: CommonUtils.getIbadahString(
-                                    supportedLocals: widget.supportedLocals,
-                                    ibadahStrings: widget.ibadahStrings,
-                                    currentLocale: widget.currentLocale,
-                                  ).asr,
-                                  startTime: timeTable.asr,
-                                  supportedLocals: widget.supportedLocals,
-                                  ibadahStrings: widget.ibadahStrings,
-                                  currentPrayer: currentPrayer,
-                                  utcOffset: timeTable.utcOffset,
-                                ),
-                                SalahTimeWidget(
-                                  key: ValueKey(CommonUtils.getIbadahString(
-                                        supportedLocals: widget.supportedLocals,
-                                        ibadahStrings: widget.ibadahStrings,
-                                        currentLocale: widget.currentLocale,
-                                      ).maghrib +
-                                      widget.currentLocale),
-                                  ibadahTheme: widget.ibadahTheme,
-                                  textStyles: widget.textStyles,
-                                  currentLocale: widget.currentLocale,
-                                  supportedLocals: widget.supportedLocals,
-                                  ibadahStrings: widget.ibadahStrings,
-                                  iconPath: 'assets/icons/ic_maghrib.svg',
-                                  title: CommonUtils.getIbadahString(
-                                    supportedLocals: widget.supportedLocals,
-                                    ibadahStrings: widget.ibadahStrings,
-                                    currentLocale: widget.currentLocale,
-                                  ).maghrib,
-                                  startTime: timeTable.maghrib,
-                                  currentPrayer: currentPrayer,
-                                  utcOffset: timeTable.utcOffset,
-                                ),
-                                SalahTimeWidget(
-                                  key: ValueKey(CommonUtils.getIbadahString(
-                                        supportedLocals: widget.supportedLocals,
-                                        ibadahStrings: widget.ibadahStrings,
-                                        currentLocale: widget.currentLocale,
-                                      ).isha +
-                                      widget.currentLocale),
-                                  ibadahTheme: widget.ibadahTheme,
-                                  textStyles: widget.textStyles,
-                                  currentLocale: widget.currentLocale,
-                                  supportedLocals: widget.supportedLocals,
-                                  ibadahStrings: widget.ibadahStrings,
-                                  iconPath: 'assets/icons/ic_isha.svg',
-                                  title: CommonUtils.getIbadahString(
-                                    supportedLocals: widget.supportedLocals,
-                                    ibadahStrings: widget.ibadahStrings,
-                                    currentLocale: widget.currentLocale,
-                                  ).isha,
-                                  startTime: timeTable.isha,
-                                  currentPrayer: currentPrayer,
-                                  utcOffset: timeTable.utcOffset,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      );
-                    },
-                  );
-                }),
+            // Outside the layout switch, so a fold or rotation never drops
+            // a state the bloc has already emitted.
             BlocListener<IbadahBloc, IbadahState>(
               bloc: _ibadahBloc,
               listener: (_, state) {
@@ -864,3 +921,6 @@ class _IbadahWidgetState extends State<IbadahWidget>
     );
   }
 }
+
+/// The card's outline. Hinge positions are measured from outside it.
+const double _kBorderWidth = 1;

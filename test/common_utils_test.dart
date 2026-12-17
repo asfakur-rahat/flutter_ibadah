@@ -117,5 +117,34 @@ void main() {
         'Fajr',
       );
     });
+
+    test('untilNextMidnight is device-zone independent and never loops', () {
+      const plus6 = Duration(hours: 6);
+      // Same instant: 18:22 in a UTC+6 city = 12:22Z.
+      final evening = DateTime.utc(2026, 12, 17, 12, 22);
+      expect(
+        CommonUtils.untilNextMidnight(evening, plus6),
+        const Duration(hours: 5, minutes: 39),
+      );
+      // Result must not depend on the DateTime's own zone flag.
+      expect(
+        CommonUtils.untilNextMidnight(evening.toLocal(), plus6),
+        const Duration(hours: 5, minutes: 39),
+      );
+      for (final h in [4, 12, 17, 18, 23]) {
+        final t = DateTime.utc(2026, 12, 17, h);
+        expect(CommonUtils.untilNextMidnight(t, plus6) > Duration.zero, isTrue);
+        expect(
+          CommonUtils.untilNextMidnight(t, const Duration(hours: -5)) >=
+              const Duration(minutes: 1),
+          isTrue,
+        );
+      }
+      // 23:59 city time -> 2 minutes to 00:01.
+      expect(
+        CommonUtils.untilNextMidnight(DateTime.utc(2026, 12, 17, 17, 59), plus6),
+        const Duration(minutes: 2),
+      );
+    });
   });
 }

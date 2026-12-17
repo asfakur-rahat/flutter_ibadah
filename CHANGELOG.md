@@ -1,3 +1,18 @@
+## 0.4.3
+
+Fixes a refetch loop in the evening. **No breaking changes.**
+
+### Fixed
+
+- **`IbadahWidget` refetched about once a second in the evening on devices
+  ahead of UTC.** The midnight-refresh delay mixed the selected city's
+  wall-clock time with a device-local midnight, so it was wrong by the
+  device's UTC offset. On a UTC+6 device showing a UTC+6 city the delay went
+  negative from 18:00 and the timer re-armed itself after every response
+  until 00:01. Before 18:00 it fired up to six hours early. The delay is now
+  computed on one clock (`CommonUtils.untilNextMidnight`) and is never shorter
+  than one minute
+
 ## 0.4.2
 
 Bengali district names, and switching locale no longer resets the selected

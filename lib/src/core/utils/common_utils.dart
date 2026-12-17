@@ -31,6 +31,29 @@ class CommonUtils {
   static DateTime inZone(DateTime instant, Duration offset) =>
       instant.toUtc().add(offset);
 
+  /// Time from [now] until 00:01 on the next calendar day in the city at
+  /// [offset] (the device's own zone when [offset] is null).
+  ///
+  /// Both ends are built on the same clock — UTC-flagged wall-clock fields
+  /// for a known city, local for the device fallback — so the device's UTC
+  /// offset can never leak into the difference. Never shorter than one
+  /// minute, so a bad value can't turn a timer into a refetch loop.
+  static Duration untilNextMidnight(DateTime now, Duration? offset) {
+    final DateTime wall;
+    final DateTime next;
+    if (offset == null) {
+      wall = now.toLocal();
+      next = DateTime(wall.year, wall.month, wall.day + 1, 0, 1);
+    } else {
+      wall = inZone(now, offset);
+      next = DateTime.utc(wall.year, wall.month, wall.day + 1, 0, 1);
+    }
+    final delay = next.difference(wall);
+    return delay < const Duration(minutes: 1)
+        ? const Duration(minutes: 1)
+        : delay;
+  }
+
   static String formatTimeDefault(
     DateTime? dateTime, {
     required String am,

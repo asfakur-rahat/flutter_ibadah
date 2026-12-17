@@ -394,15 +394,9 @@ class _IbadahWidgetState extends State<IbadahWidget>
     _midnightTimer?.cancel();
     // Midnight *in the selected city*, not on the device — the two differ as
     // soon as the user picks a city in another zone.
-    final cityNow = _cityNow();
-    final nextCityMidnight = DateTime(
-      cityNow.year,
-      cityNow.month,
-      cityNow.day + 1,
-      0,
-      1, // a minute past, so the API is asked for the new date
-    );
-    _midnightTimer = Timer(nextCityMidnight.difference(cityNow), () {
+    final delay = CommonUtils.untilNextMidnight(DateTime.now(), _utcOffset);
+    // A minute past midnight, so the API is asked for the new date.
+    _midnightTimer = Timer(delay, () {
       if (!mounted) return;
       _fetchSalatTime(selectedLocation.value);
       _scheduleMidnightRefresh();
